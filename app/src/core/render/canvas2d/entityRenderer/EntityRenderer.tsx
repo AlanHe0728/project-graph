@@ -32,27 +32,27 @@ export class EntityRenderer {
   }
 
   /**
-   * 对所有section排序一次
-   * 为了防止每帧都调用导致排序，为了提高性能
-   * 决定：每隔几秒更新一次
+   * 同数量替换、移动、撤销后也要在当前帧更新层次。
    */
   sortSectionsByZIndex() {
     const sections = this.project.stageManager.getSections();
-    sections.sort((a, b) => a.collisionBox.getRectangle().top - b.collisionBox.getRectangle().top);
-    this.sectionSortedZIndex = sections;
+    if (
+      sections.length === this.sectionOrder.length &&
+      sections.every((s, i) => s === this.sectionOrder[i] && s.collisionBox.readBounds().top === this.sectionTops[i])
+    )
+      return;
+    this.sectionOrder = sections;
+    this.sectionTops = sections.map((s) => s.collisionBox.readBounds().top);
+    this.sectionSortedZIndex = sections
+      .slice()
+      .sort((a, b) => a.collisionBox.readBounds().top - b.collisionBox.readBounds().top);
   }
 
-  private tickNumber = 0;
+  private sectionOrder: Section[] = [];
+  private sectionTops: number[] = [];
 
   renderAllSectionsBackground(viewRectangle: Rectangle) {
-    if (this.sectionSortedZIndex.length !== this.project.stageManager.getSections().length) {
-      this.sortSectionsByZIndex();
-    } else {
-      // 假设fps=60，则10秒更新一次
-      if (this.tickNumber % 600 === 0) {
-        this.sortSectionsByZIndex();
-      }
-    }
+    this.sortSectionsByZIndex();
     // 1 遍历所有section实体，画底部颜色
     for (const section of this.sectionSortedZIndex) {
       if (this.project.renderer.isOverView(viewRectangle, section)) {
@@ -63,8 +63,6 @@ export class EntityRenderer {
       }
       this.project.sectionRenderer.renderBackgroundColor(section);
     }
-    // 最后更新帧
-    this.tickNumber++;
   }
 
   /**
@@ -106,8 +104,8 @@ export class EntityRenderer {
     return (
       entity instanceof Section ||
       entity instanceof PenStroke ||
-      this.project.sectionMethods.isEntityHiddenByBigTitleSection(entity) ||
-      this.project.renderer.isOverView(viewRectangle, entity)
+      this.project.renderer.isOverView(viewRectangle, entity) ||
+      this.project.sectionMethods.isEntityHiddenByBigTitleSection(entity)
     );
   }
 
@@ -121,8 +119,12 @@ export class EntityRenderer {
   renderAllEntities(viewRectangle: Rectangle) {
     const entities = this.project.stageManager.getEntities();
 
-    // 先渲染所有背景图片
+    const sections: Section[] = [];
+    const strokes: PenStroke[] = [];
+    // 复用背景层遍历，保持原始舞台顺序。
     entities.forEach((entity) => {
+      if (entity instanceof Section) sections.push(entity);
+      if (entity instanceof PenStroke) strokes.push(entity);
       if (this.isBackgroundImageNode(entity) && !this.project.renderer.isOverView(viewRectangle, entity)) {
         this.renderEntity(entity);
       }
@@ -136,7 +138,7 @@ export class EntityRenderer {
       this.renderEntity(entity);
     }
     // 3 遍历所有section实体，画顶部大文字
-    for (const section of this.project.stageManager.getSections()) {
+    for (const section of sections) {
       if (this.project.renderer.isOverView(viewRectangle, section)) {
         continue;
       }
@@ -152,7 +154,7 @@ export class EntityRenderer {
       this.renderEntityTagShap(section);
     }
     // 4 遍历所有涂鸦实体
-    for (const penStroke of this.project.stageManager.getPenStrokes()) {
+    for (const penStroke of strokes) {
       if (this.project.renderer.isOverView(viewRectangle, penStroke)) {
         continue;
       }

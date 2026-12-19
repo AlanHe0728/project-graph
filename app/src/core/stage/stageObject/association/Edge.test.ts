@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { Vector } from "@graphif/data-structures";
-import { Rectangle } from "@graphif/shapes";
+import { Rectangle, SymmetryCurve } from "@graphif/shapes";
 
 const setting = vi.hoisted(() => ({ style: (() => {}) as (value: string) => void }));
 vi.mock("@/core/Project", () => ({ Project: class {} }));
@@ -48,6 +48,34 @@ beforeEach(() => {
 });
 
 describe("edge geometry cache", () => {
+  it("reuses bounds without copying endpoints or sampling offscreen curves", () => {
+    const { edge, source } = setup();
+    const box = edge.collisionBox;
+    const sample = vi.spyOn(box.shapes[0], "isPointIn");
+    const copy = vi.spyOn(source.collisionBox, "getRectangle");
+    const bounds = box.readBounds();
+    for (let i = 0; i < 120; i++) {
+      expect(edge.collisionBox.readBounds()).toBe(bounds);
+      expect(box.isContainsPoint(new Vector(-3000, i))).toBe(false);
+    }
+    expect(copy).not.toHaveBeenCalled();
+    expect(sample).not.toHaveBeenCalled();
+    box.getRectangle().location.x += 100;
+    expect(box.getRectangle()).toEqual(bounds);
+    expect(box.isContainsPoint(new Vector(200, 42))).toBe(true);
+  });
+
+  it("keeps the full control hull visible and refreshes changed clipping", () => {
+    const { edge, source } = setup();
+    edge.sourceRectangleRate = new Vector(0.5, 0.01);
+    const box = edge.collisionBox;
+    const curve = box.shapes[0] as SymmetryCurve;
+    expect(box.readBounds()).toEqual(curve.bezier.getRectangle());
+    expect(box.readBounds().top).toBeLessThan(Math.min(curve.start.y, curve.end.y));
+    const before = edge.bodyLine;
+    Object.defineProperty(source, "clipConnectionToBoundary", { value: false });
+    expect(edge.bodyLine).not.toBe(before);
+  });
   it("clips non-center text anchors to node boundaries", () => {
     const { edge } = setup();
     edge.sourceRectangleRate = new Vector(0.25, 0.25);

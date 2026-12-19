@@ -74,56 +74,23 @@ export class MouseInteraction {
     const mouseWorldLocation = this.pendingLocation;
     if (!mouseWorldLocation) return;
     this.pendingLocation = null;
-    // 更新 Edge状态
     this._hoverEdges = [];
-    for (const edge of this.project.stageManager.getEdges()) {
-      if (edge.isHiddenBySectionCollapse) {
-        continue;
-      }
-      if (this.project.sectionMethods.isAssociationCoveredByBigTitleSection(edge)) {
-        continue;
-      }
-      if (edge.collisionBox.isContainsPoint(mouseWorldLocation)) {
-        this._hoverEdges.push(edge);
-      }
-    }
-    // 更新 MultiTargetUndirectedEdge状态
     this._hoverMultiTargetEdges = [];
-    for (const edge of this.project.stageManager
-      .getAssociations()
-      .filter((association) => association instanceof MultiTargetUndirectedEdge)) {
-      if (this.project.sectionMethods.isAssociationCoveredByBigTitleSection(edge)) {
-        continue;
-      }
-      if (edge.collisionBox.isContainsPoint(mouseWorldLocation)) {
-        this._hoverMultiTargetEdges.push(edge);
-      }
-    }
-
-    // 更新 Section状态
     this._hoverSections = [];
-    const sections = this.project.stageManager.getSections();
-
-    for (const section of sections) {
-      if (section.isHiddenBySectionCollapse) {
-        continue;
-      }
-      if (this.project.sectionMethods.isEntityCoveredByBigTitleSection(section)) {
-        continue;
-      }
-      if (section.collisionBox.isContainsPoint(mouseWorldLocation)) {
-        this._hoverSections.push(section);
-      }
-    }
-
-    // 更新质点的状态
     this._hoverConnectPoints = [];
-    for (const connectPoint of this.project.stageManager.getConnectPoints()) {
-      if (this.project.sectionMethods.isEntityCoveredByBigTitleSection(connectPoint)) {
-        continue;
-      }
-      if (connectPoint.collisionBox.isContainsPoint(mouseWorldLocation)) {
-        this._hoverConnectPoints.push(connectPoint);
+    for (const item of this.project.stage) {
+      if (item instanceof Edge || item instanceof MultiTargetUndirectedEdge) {
+        if (item instanceof Edge && item.isHiddenBySectionCollapse) continue;
+        if (!item.collisionBox.isContainsPoint(mouseWorldLocation)) continue;
+        if (this.project.sectionMethods.isAssociationCoveredByBigTitleSection(item)) continue;
+        if (item instanceof Edge) this._hoverEdges.push(item);
+        else this._hoverMultiTargetEdges.push(item);
+      } else if (item instanceof Section || item instanceof ConnectPoint) {
+        if (item instanceof Section && item.isHiddenBySectionCollapse) continue;
+        if (!item.collisionBox.isContainsPoint(mouseWorldLocation)) continue;
+        if (this.project.sectionMethods.isEntityCoveredByBigTitleSection(item)) continue;
+        if (item instanceof Section) this._hoverSections.push(item);
+        else this._hoverConnectPoints.push(item);
       }
     }
   }

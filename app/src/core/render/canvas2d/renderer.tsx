@@ -309,7 +309,7 @@ export class Renderer {
 
   // 是否超出了视野之外
   isOverView(viewRectangle: Rectangle, entity: StageObject): boolean {
-    return !viewRectangle.isCollideWith(entity.collisionBox.getRectangle());
+    return !viewRectangle.isCollideWith(entity.collisionBox.readBounds());
   }
 
   // 渲染中心准星

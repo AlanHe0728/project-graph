@@ -7,6 +7,32 @@ import { ConnectPoint } from "../entity/ConnectPoint";
 import { ImageNode } from "../entity/ImageNode";
 import { Vector } from "@graphif/data-structures";
 
+// 连线几何变化时整个碰撞箱会被替换，边界与碰撞箱同寿命。
+class EdgeBounds extends CollisionBox {
+  private readonly bounds =
+    this.shapes[0] instanceof SymmetryCurve ? this.shapes[0].bezier.getRectangle() : super.getRectangle();
+
+  override readBounds() {
+    return this.bounds;
+  }
+
+  override getRectangle() {
+    return this.bounds.clone();
+  }
+
+  override isContainsPoint(point: Vector) {
+    const b = this.bounds;
+    const pad = Line.pointHitTolerance;
+    return (
+      point.x >= b.left - pad &&
+      point.x <= b.right + pad &&
+      point.y >= b.top - pad &&
+      point.y <= b.bottom + pad &&
+      super.isContainsPoint(point)
+    );
+  }
+}
+
 export namespace EdgeCollisionBoxGetter {
   /**
    * 初始化边的渲染器
@@ -54,7 +80,7 @@ export namespace EdgeCollisionBoxGetter {
     ) {
       return cached.box;
     }
-    const box = computeCollisionBox(edge);
+    const box = new EdgeBounds(computeCollisionBox(edge).shapes);
     cache.set(edge, {
       bodyLine,
       style: currentStyle,

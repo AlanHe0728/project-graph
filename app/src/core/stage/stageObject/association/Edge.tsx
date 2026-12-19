@@ -46,6 +46,8 @@ export abstract class Edge extends ConnectableAssociation {
     targetRectangle: Rectangle;
     sourceRate: Vector;
     targetRate: Vector;
+    sourceClip: boolean;
+    targetClip: boolean;
     line: Line;
   };
 
@@ -55,14 +57,16 @@ export abstract class Edge extends ConnectableAssociation {
    * 但对于图片节点，如果rate是精确值（不是旧的默认值），则直接使用内部位置
    */
   get bodyLine(): Line {
-    const sourceRectangle = this.source.collisionBox.getRectangle();
-    const targetRectangle = this.target.collisionBox.getRectangle();
+    const sourceRectangle = this.source.collisionBox.readBounds();
+    const targetRectangle = this.target.collisionBox.readBounds();
 
     const cached = this.bodyLineCache;
     if (
       cached &&
       cached.source === this.source &&
       cached.target === this.target &&
+      cached.sourceClip === this.source.clipConnectionToBoundary &&
+      cached.targetClip === this.target.clipConnectionToBoundary &&
       cached.sourceRectangle.location.equals(sourceRectangle.location) &&
       cached.sourceRectangle.size.equals(sourceRectangle.size) &&
       cached.targetRectangle.location.equals(targetRectangle.location) &&
@@ -108,6 +112,8 @@ export abstract class Edge extends ConnectableAssociation {
       targetRectangle: targetRectangle.clone(),
       sourceRate: this.sourceRectangleRate.clone(),
       targetRate: this.targetRectangleRate.clone(),
+      sourceClip: this.source.clipConnectionToBoundary,
+      targetClip: this.target.clipConnectionToBoundary,
       line,
     };
     return line;

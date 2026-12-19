@@ -20,8 +20,13 @@ vi.mock("@/utils/font", () => ({
   getTextSize: () => new Vector(20, 20),
 }));
 vi.mock("sonner", () => ({ toast: vi.fn() }));
+vi.mock("@/core/stage/stageObject/entity/MediaNode", () => ({ MediaNode: class {} }));
+vi.mock("@/core/stage/stageObject/entity/ExtensionEntity", () => ({ ExtensionEntity: class {} }));
+vi.mock("@/core/stage/stageObject/entity/ReferenceBlockNode", () => ({ ReferenceBlockNode: class {} }));
+vi.mock("@/core/render/canvas2d/entityRenderer/ExtensionEntityRenderer", () => ({ ExtensionEntityRenderer: class {} }));
 
 import { StageManager } from "./StageManager";
+import { EntityRenderer } from "@/core/render/canvas2d/entityRenderer/EntityRenderer";
 import { ConnectableEntity } from "@/core/stage/stageObject/abstract/ConnectableEntity";
 import { Entity } from "@/core/stage/stageObject/abstract/StageEntity";
 import { CollisionBox } from "@/core/stage/stageObject/collisionBox/collisionBox";
@@ -33,6 +38,34 @@ import { TextNode } from "@/core/stage/stageObject/entity/TextNode";
 function createStageManager(stage: object[]) {
   return new StageManager({ stage } as never);
 }
+
+it("renders replacement sections and reordered backgrounds immediately without changing stage order", () => {
+  const section = (top: number) =>
+    Object.assign(Object.create(Section.prototype), {
+      _collisionBoxNormal: new CollisionBox([new Rectangle(new Vector(0, top), new Vector(100, 80))]),
+    }) as Section;
+  const a = section(100);
+  const b = section(20);
+  const stage = [a, b];
+  const drawn: Section[] = [];
+  const renderer = new EntityRenderer({
+    stageManager: createStageManager(stage),
+    renderer: { isOverView: () => false },
+    sectionMethods: { isEntityHiddenByBigTitleSection: () => false },
+    sectionRenderer: { renderBackgroundColor: (s: Section) => drawn.push(s) },
+  } as never);
+  const paint = () => {
+    drawn.length = 0;
+    renderer.renderAllSectionsBackground(new Rectangle(Vector.getZero(), Vector.same(500)));
+    return drawn.slice();
+  };
+  expect(paint()).toEqual([b, a]);
+  expect(stage[0]).toBe(a);
+  (a.collisionBox.shapes[0] as Rectangle).location.y = 0;
+  expect(paint()).toEqual([a, b]);
+  stage[1] = section(10);
+  expect(paint()[1]).toBe(stage[1]);
+});
 
 function textNode(uuid: string, x = 0, y = 0): TextNode {
   return Object.assign(Object.create(TextNode.prototype), {

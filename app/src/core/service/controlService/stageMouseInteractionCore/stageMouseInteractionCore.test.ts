@@ -5,18 +5,17 @@ vi.mock("@/core/stage/stageObject/association/MutiTargetUndirectedEdge", () => (
   MultiTargetUndirectedEdge: class {},
 }));
 import { MouseInteraction } from "./stageMouseInteractionCore";
+import { Edge } from "@/core/stage/stageObject/association/Edge";
+vi.mock("@/core/stage/stageObject/association/Edge", () => ({ Edge: class {} }));
+vi.mock("@/core/stage/stageObject/entity/Section", () => ({ Section: class {} }));
+vi.mock("@/core/stage/stageObject/entity/ConnectPoint", () => ({ ConnectPoint: class {} }));
 
 describe("hover coalescing", () => {
   it("tests only the latest location and shares results across renderers and edit actions", () => {
     const contains = vi.fn((location: Vector) => location.x === 99);
-    const edge = { collisionBox: { isContainsPoint: contains } };
+    const edge = Object.assign(Object.create(Edge.prototype), { collisionBox: { isContainsPoint: contains } });
     const project = {
-      stageManager: {
-        getEdges: () => [edge],
-        getAssociations: () => [],
-        getSections: () => [],
-        getConnectPoints: () => [],
-      },
+      stage: [edge],
       sectionMethods: { isAssociationCoveredByBigTitleSection: () => false },
     };
     const interaction = new MouseInteraction(project as never);

@@ -88,6 +88,7 @@ export class CollisionBox {
    * 如果形状数组为空，则返回00点的无大小矩形
    */
   getRectangle(): Rectangle {
+    if (this.shapes.length === 1 && this.shapes[0] instanceof Rectangle) return this.shapes[0].clone();
     if (this.shapes.length === 0) {
       return new Rectangle(Vector.getZero(), Vector.getZero());
     }
@@ -117,5 +118,11 @@ export class CollisionBox {
     const leftTopLocation = new Vector(minX, minY);
     const sizeVector = new Vector(maxX - minX, maxY - minY);
     return new Rectangle(leftTopLocation, sizeVector);
+  }
+
+  /** 仅供同步读取，不能保存或修改返回值。 */
+  readBounds(): Rectangle {
+    const shape = this.shapes[0];
+    return this.shapes.length === 1 && shape instanceof Rectangle ? shape : this.getRectangle();
   }
 }
